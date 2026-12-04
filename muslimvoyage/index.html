@@ -117,6 +117,7 @@ details .in{padding:0 20px 16px}
 <div style="display:flex;flex-wrap:wrap;gap:8px">
 <div id="filters" style="display:contents"></div>
 </div>
+<div id="filters2" style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;padding:16px;background:#F9F6EE;border:1px solid #E9D8C5;border-radius:16px"></div>
 <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:24px">
 <div id="grid" style="display:contents"></div>
 </div>
@@ -165,6 +166,32 @@ const PH={"1":["https://bb71d2eac085c69b0.nos.wjv-1.neo.id/1654247122-182095/178
 const WA="6281318050547";
 const defs=[["all","Semua"],["cn","Tiongkok & Hong Kong"],["jk","Jepang & Korea"],["eu","Eropa & Nordik"],["tr","Turki & Timur Tengah"],["lain","Asia Tenggara & Australia"]];
 let cur="all";
+const F={q:"",dest:"all",month:"all",price:"all",sort:"default"};
+const MON={Jan:0,Feb:1,Mar:2,Apr:3,Mei:4,Jun:5,Jul:6,Agu:7,Agt:7,Sep:8,Okt:9,Nov:10,Des:11};
+const MONN=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+const DEST={"Tiongkok":[1,2,11,14,15,18],"Hong Kong":[17],"Jepang":[9,12,13],"Korea Selatan":[16],"Turkiye":[3,20],"Uzbekistan":[21],"Yordania, Palestina & Mesir":[10],"Eropa Barat":[4,19],"Eropa Timur":[8],"Norwegia":[6],"Vietnam":[5],"Australia":[7]};
+const PRICE=[["all","Semua harga",0,Infinity],["a","Di bawah Rp 20 jt",0,20e6],["b","Rp 20 sampai 30 jt",20e6,30e6],["c","Rp 30 sampai 50 jt",30e6,50e6],["d","Di atas Rp 50 jt",50e6,Infinity]];
+const rowDate=r=>{const m=/^(\d{1,2})\s+(\w{3})\s+(\d{4})/.exec(r[0]);return m?new Date(+m[3],MON[m[2]],+m[1]):null};
+const today=(()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate())})();
+const monthKey=d=>d.getFullYear()*12+d.getMonth();
+const rowsFor=p=>p.rows.filter(r=>{const d=rowDate(r);if(!d)return false;if(F.month==="all")return true;return d>=today&&String(monthKey(d))===F.month});
+const minPrice=p=>{if(p.cur!=="IDR")return null;const rs=(F.month==="all"?p.rows:rowsFor(p)).filter(r=>typeof r[1]==="number");return rs.length?Math.min(...rs.map(r=>r[1])):null};
+const nextDate=p=>{const ds=p.rows.map(rowDate).filter(d=>d&&d>=today).sort((a,b)=>a-b);return ds.length?ds[0].getTime():Infinity};
+const sel=(id,label,opts,val)=>`<label style="display:flex;flex-direction:column;gap:4px;flex:1 1 170px;font-size:12px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#5B3A40">${label}<select id="${id}" style="min-height:44px;padding:0 12px;border-radius:12px;border:1.5px solid #C9B6A3;background:#FFFFFF;color:#4A1620;font-size:15px;font-weight:600;font-family:inherit;text-transform:none;letter-spacing:0">${opts.map(([v,l])=>`<option value="${v}"${v===val?" selected":""}>${esc(l)}</option>`).join("")}</select></label>`;
+function monthOpts(){
+  const m=new Map();
+  all.forEach(p=>p.rows.forEach(r=>{const d=rowDate(r);if(d&&d>=today){m.set(monthKey(d),(m.get(monthKey(d))||new Set()).add(p.id))}}));
+  return [["all","Semua tanggal"]].concat([...m.keys()].sort((a,b)=>a-b).map(k=>[String(k),MONN[k%12]+" "+Math.floor(k/12)+" ("+m.get(k).size+" paket)"]));
+}
+function buildFilters2(){
+  document.getElementById("filters2").innerHTML=
+   `<label style="display:flex;flex-direction:column;gap:4px;flex:1 1 220px;font-size:12px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#5B3A40">Cari kota atau negara<input id="f-q" type="search" placeholder="Contoh: Istanbul, Tokyo, Paris" value="${esc(F.q)}" style="min-height:44px;padding:0 14px;border-radius:12px;border:1.5px solid #C9B6A3;background:#FFFFFF;color:#4A1620;font-size:15px;font-family:inherit;text-transform:none;letter-spacing:0"></label>`
+   +sel("f-dest","Destinasi",[["all","Semua destinasi"]].concat(Object.keys(DEST).map(k=>[k,k])),F.dest)
+   +sel("f-month","Tanggal berangkat",monthOpts(),F.month)
+   +sel("f-price","Harga",PRICE.map(x=>[x[0],x[1]]),F.price)
+   +sel("f-sort","Urutkan",[["default","Rekomendasi"],["date","Keberangkatan terdekat"],["low","Harga termurah"],["high","Harga termahal"]],F.sort)
+   +`<button type="button" id="f-reset" style="cursor:pointer;min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid #C9B6A3;background:#FFFFFF;color:#4A1620;font-size:15px;font-weight:600;font-family:inherit">Reset</button>`;
+}
 const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
 const num=(n,c)=>n==null?"-":(c==="EUR"?"EUR ":c==="USD"?"USD ":"Rp ")+String(n).replace(/\B(?=(\d{3})+(?!\d))/g,".");
 const wa=t=>"https://wa.me/"+WA+"?text="+encodeURIComponent(t);
@@ -191,9 +218,26 @@ function render(){
     const on=id===cur;
     return `<button type="button" data-f="${id}" aria-pressed="${on}" style="cursor:pointer;min-height:44px;padding:0 20px;border-radius:999px;border:1.5px solid ${on?"#6B1F2B":"#C9B6A3"};background:${on?"#6B1F2B":"#FFFFFF"};color:${on?"#F9F6EE":"#4A1620"};font-size:15px;font-weight:600">${esc(l)}</button>`;
   }).join("");
-  const shown=all.filter(p=>cur==="all"||p.region===cur);
-  document.getElementById("grid").innerHTML=shown.map(card).join("");
-  document.getElementById("count").textContent=shown.length+" dari "+all.length+" paket";
+  const pr=PRICE.find(x=>x[0]===F.price), q=F.q.trim().toLowerCase();
+  let usdSkipped=0;
+  let shown=all.filter(p=>{
+    if(cur!=="all"&&p.region!==cur)return false;
+    if(F.dest!=="all"&&!(DEST[F.dest]||[]).includes(p.id))return false;
+    if(q&&!(p.name+" "+p.dest+" "+p.regionLabel).toLowerCase().includes(q))return false;
+    if(F.month!=="all"&&!rowsFor(p).length)return false;
+    if(F.price!=="all"){
+      if(p.cur!=="IDR"){usdSkipped++;return false}
+      const rs=(F.month==="all"?p.rows:rowsFor(p)).filter(r=>typeof r[1]==="number"&&r[1]>=pr[2]&&r[1]<pr[3]);
+      if(!rs.length)return false;
+    }
+    return true;
+  });
+  if(F.sort==="date")shown=shown.slice().sort((a,b)=>nextDate(a)-nextDate(b));
+  else if(F.sort==="low")shown=shown.slice().sort((a,b)=>(p=>p===null?Infinity:p)(minPrice(a))-(p=>p===null?Infinity:p)(minPrice(b)));
+  else if(F.sort==="high")shown=shown.slice().sort((a,b)=>(minPrice(b)||0)-(minPrice(a)||0));
+  const empty=`<div style="grid-column:1/-1;padding:32px;background:#F9F6EE;border:1px solid #E9D8C5;border-radius:16px;line-height:1.6;color:#3A2025"><b>Belum ada paket yang cocok dengan filter ini.</b><div style="margin-top:8px">Coba ubah tanggal, harga, atau destinasi, atau <a href="${wa("Halo Muslim Voyage, saya mencari paket wisata dan belum menemukan yang cocok.")}" style="color:#6B1F2B;font-weight:700">tanya tim kami lewat WhatsApp</a>.</div></div>`;
+  document.getElementById("grid").innerHTML=shown.length?shown.map(card).join(""):empty;
+  document.getElementById("count").textContent=shown.length+" dari "+all.length+" paket"+(usdSkipped?" (paket berharga USD tidak ikut filter harga)":"");
 }
 const sec=(t,b)=>`<section style="display:flex;flex-direction:column;gap:12px"><h2 style="margin:0;font-family:'Fraunces',Georgia,serif;font-weight:500;font-size:26px;color:#6B1F2B">${t}</h2>${b}</section>`;
 const ul=a=>`<ul class="ls">${a.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
@@ -251,9 +295,15 @@ function route(){
     if(location.hash){const e=document.getElementById(location.hash.slice(1));if(e)e.scrollIntoView();}}
 }
 document.getElementById("filters").addEventListener("click",e=>{const b=e.target.closest("button[data-f]");if(b){cur=b.dataset.f;render();}});
+(function(){
+  const f2=document.getElementById("filters2");
+  f2.addEventListener("input",e=>{if(e.target.id==="f-q"){F.q=e.target.value;render();}});
+  f2.addEventListener("change",e=>{const m={"f-dest":"dest","f-month":"month","f-price":"price","f-sort":"sort"}[e.target.id];if(m){F[m]=e.target.value;render();}});
+  f2.addEventListener("click",e=>{if(e.target.id==="f-reset"){cur="all";Object.assign(F,{q:"",dest:"all",month:"all",price:"all",sort:"default"});buildFilters2();render();}});
+})();
 window.addEventListener("hashchange",route);
 window.addEventListener("beforeprint",()=>document.querySelectorAll("#detail details").forEach(d=>d.open=true));
-render();route();
+buildFilters2();render();route();
 </script>
 </body>
 </html>
